@@ -15,7 +15,7 @@ ts() {
 log() {
   local level="$1"; shift || true
   # Use printf with %s to avoid format string injection; join remaining args as message
-  printf '[%s] [%s] %s\n' "$(ts)" "$level" "$*"
+  printf '[%s] [%s] %s\n' "$(ts)" "$level" "$*" >&2
 }
 die() { log ERROR "$1"; exit 1; }
 
@@ -2348,6 +2348,7 @@ uuid_for_player() {
 
   cached=$(jq -r --arg n "$name" '.[$n] // empty' "$UUID_CACHE_FILE")
   if [[ -n "$cached" ]]; then
+    [[ "$cached" =~ ^[0-9a-fA-F]{32}$ ]] || die "Invalid cached UUID for player '${name}'"
     echo "$cached"
     return 0
   fi
@@ -2357,6 +2358,7 @@ uuid_for_player() {
     | jq -r '.id // empty') || return 1
 
   [[ -z "$uuid" ]] && return 1
+  [[ "$uuid" =~ ^[0-9a-fA-F]{32}$ ]] || die "Invalid UUID returned for player '${name}'"
 
   jq --arg n "$name" --arg u "$uuid" \
     '. + {($n): $u}' \
@@ -2367,8 +2369,16 @@ uuid_for_player() {
 }
 
 # transform CSV string into newline-separated list
+# NOTE: this is meant to feed `while IFS= read -r ...` iteration. The main
+#       hazard being avoided is `for name in $(parse_csv ...)`, where command
+#       substitution plus `for ... in` triggers word splitting and globbing and
+#       corrupts values containing spaces or glob characters. That issue is
+#       independent of `set -u`. Prefer:
+#         while IFS= read -r name; do ...; done < <(parse_csv "${CSV}")
+#       This is a simple comma-separated env-var parser: it trims leading and
+#       trailing whitespace and drops empty items. Embedded commas are not
+#       supported.
 parse_csv() {
-  # Return newline-separated, trimmed, non-empty entries from a comma-separated string
   if [[ -z "${1:-}" ]]; then
     return 0
   fi
@@ -2385,74 +2395,56 @@ uuid_with_hyphen() {
 # function to generate ops.json
 install_ops() {
   local FILE="${DATA_DIR}/ops.json"
+  local tmp
+  local uuid
 
   # now ops is empty
   [[ -z "${OPS_USERS:-}" ]] && return
 
   log INFO "Generating ops.json"
+  tmp="$(mktemp "${FILE}.tmp.XXXXXX")"
 
   {
-    echo "["
-
-    local first=true
-    # iterate names safely (handles spaces)
-    parse_csv "${OPS_USERS}" | while IFS= read -r name; do
-      # get UUID for a given player name
+    while IFS= read -r name; do
       uuid=$(uuid_for_player "$name") || continue
-      [[ -z "$uuid" ]] && continue
 
-      # first user skip comma
-      [[ "$first" != true ]] && echo ","
-      first=false
+      jq -nc \
+        --arg uuid "$(uuid_with_hyphen "$uuid")" \
+        --arg name "$name" \
+        --argjson level 4 \
+        --argjson bypassesPlayerLimit false \
+        '{uuid:$uuid,name:$name,level:$level,bypassesPlayerLimit:$bypassesPlayerLimit}'
+    done < <(parse_csv "${OPS_USERS}")
+  } | jq -s '.' > "$tmp"
 
-      # output ops.json entry
-      cat <<EOF
-  {
-    "uuid": "$(uuid_with_hyphen "$uuid")",
-    "name": "$name",
-    "level": 4,
-    "bypassesPlayerLimit": false
-  }
-EOF
-    done
-    echo "]"
-  } > "$FILE"
+  mv -f "$tmp" "$FILE"
 }
 
 # function to generate whitelist.json
 install_whitelist() {
   local FILE="${DATA_DIR}/whitelist.json"
+  local tmp
+  local uuid
 
   # now whitelist disabled or empty
   [[ "${ENABLE_WHITELIST:-false}" != "true" ]] && return
   [[ -z "${WHITELIST_USERS:-}" ]] && return
 
   log INFO "Generating whitelist.json"
+  tmp="$(mktemp "${FILE}.tmp.XXXXXX")"
 
   {
-    echo "["
-
-    local first=true
-    # iterate names safely (handles spaces)
-    parse_csv "${WHITELIST_USERS}" | while IFS= read -r name; do
-      # get UUID for a given player name
+    while IFS= read -r name; do
       uuid=$(uuid_for_player "$name") || continue
-      [[ -z "$uuid" ]] && continue
 
-      # first user skip comma
-      [[ "$first" != true ]] && echo ","
-      first=false
+      jq -nc \
+        --arg uuid "$(uuid_with_hyphen "$uuid")" \
+        --arg name "$name" \
+        '{uuid:$uuid,name:$name}'
+    done < <(parse_csv "${WHITELIST_USERS}")
+  } | jq -s '.' > "$tmp"
 
-      # output whitelist.json entry
-      cat <<EOF
-  {
-    "uuid": "$(uuid_with_hyphen "$uuid")",
-    "name": "$name"
-  }
-EOF
-    done
-    echo "]"
-  } > "$FILE"
+  mv -f "$tmp" "$FILE"
 }
 
 OPT_MANAGED_DIR="${DATA_DIR}/.managed/optimize-mods"

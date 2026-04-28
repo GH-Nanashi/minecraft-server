@@ -29,7 +29,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build (runtime-base) smoke
+      - name: Build runtime-jre17 smoke image
         run: |
-          # runtime-base target exists but may not include entrypoint; build a lightweight runtime image that reaches COPY entrypoint
+          # Build a runtime target that executes the Dockerfile stage containing
+          # `COPY entrypoint.sh /entrypoint.sh`.
           docker build --progress=plain --target runtime-jre17 -t minecraft-server:smoke .
+
+      - name: Check entrypoint exists in image
+        run: docker run --rm --entrypoint test minecraft-server:smoke -f /entrypoint.sh
+
+      - name: Check entrypoint is executable in image
+        run: docker run --rm --entrypoint test minecraft-server:smoke -x /entrypoint.sh
