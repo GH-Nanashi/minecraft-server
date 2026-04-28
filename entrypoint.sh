@@ -19,6 +19,7 @@ log() {
 }
 die() { log ERROR "$1"; exit 1; }
 
+# shellcheck disable=SC2034  # Reserved global for PID-oriented lifecycle handling.
 MC_PID=""
 
 # ================================
@@ -977,7 +978,7 @@ setup_server_icon() {
 }
 
 normalize_toml_key() {
-  echo "$1" | sed 's/[^a-zA-Z0-9_]/_/g'
+  printf '%s\n' "${1//[^a-zA-Z0-9_]/_}"
 }
 
 declare -A VELOCITY_SERVER_KEYS
@@ -1710,6 +1711,7 @@ install_plugins() {
   local tmp_remote=""
   local tmp_remote_jars=""
 
+  # shellcheck disable=SC2317  # Invoked indirectly via RETURN trap.
   cleanup_plugins_tmp() {
     rm -f -- "${tmp_remote:-}" "${tmp_remote_jars:-}" 2>/dev/null || true
   }
@@ -1760,6 +1762,7 @@ install_plugins() {
   local tmp_remote=""         # list of all remote objects
   local tmp_remote_topjars="" # list of remote top-level jars (plugins/*.jar only)
 
+  # shellcheck disable=SC2317  # Invoked indirectly via RETURN trap.
   cleanup_plugins_tmp() {
     rm -f -- "${tmp_remote:-}" "${tmp_remote_topjars:-}" 2>/dev/null || true
   }
@@ -1800,7 +1803,7 @@ install_plugins() {
     # Defensive: skip directory-like entries
     [[ "${obj}" != */ ]] || continue
 
-    rel="${obj#${src}}"
+    rel="${obj#"${src}"}"
     [[ "${rel}" != "${obj}" ]] || continue
     [[ -n "${rel}" ]] || continue
 
@@ -1951,7 +1954,7 @@ activate_plugins() {
         | sed 's|^\./||' | sort -u > "${tmp_src_jars}")
 
       while IFS= read -r -d '' local_jar; do
-        local rel="${local_jar#${dst}/}"
+        local rel="${local_jar#"${dst}"/}"
         if [[ "${rel}" == */* ]]; then
           continue
         fi
@@ -2319,6 +2322,7 @@ apply_rcon_settings() {
 }
 
 install_server_properties() {
+  # shellcheck disable=SC2034  # Retained as a conventional path binding for this install step.
   PROPS_FILE="${DATA_DIR}/server.properties"
 
   if [[ "${APPLY_SERVER_PROPERTIES_DIFF:-true}" == "true" ]]; then
@@ -2447,6 +2451,7 @@ install_whitelist() {
   mv -f "$tmp" "$FILE"
 }
 
+# shellcheck disable=SC2034  # Reserved managed-path anchor for optimize-mods handling.
 OPT_MANAGED_DIR="${DATA_DIR}/.managed/optimize-mods"
 OPT_LINK_PREFIX="zz-opt-"
 
