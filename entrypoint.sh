@@ -13,7 +13,8 @@ ts() {
 }
 
 log() {
-  echo "[$(ts)] [$1] $2"
+  local level="$1"; shift || true
+  printf '[%s] [%s] %s\n' "$(ts)" "$level" "$*"
 }
 die() { log ERROR "$1"; exit 1; }
 
@@ -27,7 +28,7 @@ export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} \
 -Djava.net.preferIPv4Addresses=true \
 -Duser.timezone=${LOG_TZ}"
 
-echo "[INFO] JAVA_TOOL_OPTIONS=${JAVA_TOOL_OPTIONS}"
+log INFO "JAVA_TOOL_OPTIONS=${JAVA_TOOL_OPTIONS}"
 
 # ============================================================
 # Environment defaults (non server.properties)
@@ -278,13 +279,10 @@ should_enable_c2me() {
 install_dirs() {
   log INFO "Preparing directory structure"
 
-  mkdir -p \
-    ${DATA_DIR}/logs \
-    ${DATA_DIR}/config \
-    ${DATA_DIR}/world
+  mkdir -p "${DATA_DIR}/logs" "${DATA_DIR}/config" "${DATA_DIR}/world"
 
   if [[ "${TYPE}" == "paper" || "${TYPE}" == "purpur" || "${TYPE}" == "spigot" ]]; then
-    mkdir -p ${DATA_DIR}/plugins
+    mkdir -p "${DATA_DIR}/plugins"
   fi
 
   if [[ "${TYPE}" == "fabric" || "${TYPE}" == "forge" || "${TYPE}" == "neoforge" ]]; then
@@ -292,8 +290,8 @@ install_dirs() {
   fi
 
   # Permissions check
-  touch ${DATA_DIR}/logs/.perm_test 2>/dev/null || die "${DATA_DIR}/logs is not writable"
-  rm -f ${DATA_DIR}/logs/.perm_test
+  touch "${DATA_DIR}/logs/.perm_test" 2>/dev/null || die "${DATA_DIR}/logs is not writable"
+  rm -f "${DATA_DIR}/logs/.perm_test"
 
   log INFO "Directory structure ready"
 }
@@ -3008,5 +3006,5 @@ if [[ "${TYPE:-}" == "velocity" ]]; then
   fi
   log INFO "Launching Velocity (foreground, PID 1)"
   cd "${DATA_DIR}"
-  exec java ${JAVA_TOOL_OPTIONS:-} -jar "${DATA_DIR}/velocity.jar"
+  exec java -jar "${DATA_DIR}/velocity.jar"
 fi
