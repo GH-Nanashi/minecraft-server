@@ -27,6 +27,8 @@ For deeper design notes, use the [GitHub Wiki](https://github.com/AlexanderGG-05
 
 This repository provides a **performance-first Minecraft server runtime** designed with the following assumptions:
 
+Note: Changes in this branch are validated via static code review here. Runtime checks (bash -n, shellcheck, Docker build) are executed in CI and should be reviewed in the PR's Actions run to confirm runtime behavior.
+
 * You understand Docker and Minecraft server internals
 * You prefer **explicit configuration over abstraction**
 * You value **predictability and speed** over convenience

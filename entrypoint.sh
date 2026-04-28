@@ -14,6 +14,7 @@ ts() {
 
 log() {
   local level="$1"; shift || true
+  # Use printf with %s to avoid format string injection; join remaining args as message
   printf '[%s] [%s] %s\n' "$(ts)" "$level" "$*"
 }
 die() { log ERROR "$1"; exit 1; }
@@ -2367,10 +2368,11 @@ uuid_for_player() {
 
 # transform CSV string into newline-separated list
 parse_csv() {
-  echo "$1" \
-    | tr ',' '\n' \
-    | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' \
-    | sed '/^$/d'
+  # Return newline-separated, trimmed, non-empty entries from a comma-separated string
+  if [[ -z "${1:-}" ]]; then
+    return 0
+  fi
+  printf '%s' "$1" | tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | sed '/^$/d'
 }
 
 # transform UUID into hyphenated form
@@ -2393,7 +2395,8 @@ install_ops() {
     echo "["
 
     local first=true
-    for name in $(parse_csv "${OPS_USERS}"); do
+    # iterate names safely (handles spaces)
+    parse_csv "${OPS_USERS}" | while IFS= read -r name; do
       # get UUID for a given player name
       uuid=$(uuid_for_player "$name") || continue
       [[ -z "$uuid" ]] && continue
@@ -2430,7 +2433,8 @@ install_whitelist() {
     echo "["
 
     local first=true
-    for name in $(parse_csv "${WHITELIST_USERS}"); do
+    # iterate names safely (handles spaces)
+    parse_csv "${WHITELIST_USERS}" | while IFS= read -r name; do
       # get UUID for a given player name
       uuid=$(uuid_for_player "$name") || continue
       [[ -z "$uuid" ]] && continue

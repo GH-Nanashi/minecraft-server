@@ -1,6 +1,10 @@
 name: Lint and Smoke
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [ main ]
+  pull_request: {}
+
 
 jobs:
   lint:
@@ -27,4 +31,5 @@ jobs:
 
       - name: Build (runtime-base) smoke
         run: |
-          docker build --progress=plain --target runtime-base -t minecraft-server:smoke .
+          # runtime-base target exists but may not include entrypoint; build a lightweight runtime image that reaches COPY entrypoint
+          docker build --progress=plain --target runtime-jre17 -t minecraft-server:smoke .
